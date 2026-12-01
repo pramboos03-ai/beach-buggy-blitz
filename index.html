@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Beach Buggy Blitz — 3D Arcade Racing</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -50,6 +50,8 @@
           </div>
         </div>
       </section>
+
+      <div class="menu-car-window" aria-hidden="true"></div>
 
       <section class="menu-panel right-panel">
         <div class="garage-preview-banner">
@@ -105,6 +107,7 @@
 
       <div class="hud-right-top">
         <div class="hud-top-actions">
+          <button id="hud-reset-btn" class="hud-mini-btn" title="Reset Mobil (R)">↺</button>
           <button id="hud-cam-btn" class="hud-mini-btn" title="Ganti Kamera (C)">📷</button>
           <button id="hud-mute-btn" class="hud-mini-btn" title="Toggle Suara (M)">🔊</button>
           <button id="hud-pause-btn" class="hud-mini-btn" title="Pause (P / Esc)">⏸</button>
@@ -144,15 +147,20 @@
 
     <!-- TOUCH CONTROLS (Mobile / Narrow Touch Devices) -->
     <div id="touch-controls" class="touch-controls">
-      <div class="touch-left">
-        <button class="touch-btn" data-key="left">◀</button>
-        <button class="touch-btn" data-key="right">▶</button>
+      <div class="touch-steer-pad" id="touch-steer-pad">
+        <button class="touch-btn touch-steer" data-key="left" type="button">◀</button>
+        <button class="touch-btn touch-steer" data-key="right" type="button">▶</button>
       </div>
-      <div class="touch-right">
-        <button class="touch-btn touch-item" data-key="item">⚡</button>
-        <button class="touch-btn touch-drift" data-key="drift">DRIFT</button>
-        <button class="touch-btn touch-brake" data-key="brake">REM</button>
-        <button class="touch-btn touch-gas" data-key="gas">GAS</button>
+      <div class="touch-action-pad">
+        <div class="touch-row">
+          <button id="touch-autogas-btn" class="touch-btn touch-autogas" type="button">AUTO</button>
+          <button class="touch-btn touch-item" data-key="item" type="button">⚡</button>
+          <button class="touch-btn touch-drift" data-key="drift" type="button">DRIFT</button>
+        </div>
+        <div class="touch-row">
+          <button class="touch-btn touch-brake" data-key="brake" type="button">REM</button>
+          <button class="touch-btn touch-gas" data-key="gas" type="button">GAS</button>
+        </div>
       </div>
     </div>
   </div>

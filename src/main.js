@@ -11,9 +11,15 @@ import { AIController } from './engine/AIController.js';
 import { PowerUpManager } from './engine/PowerUpManager.js';
 import { HUD } from './engine/HUD.js';
 
+const isTouchDevice =
+  'ontouchstart' in window ||
+  navigator.maxTouchPoints > 0 ||
+  window.matchMedia('(pointer: coarse)').matches;
+document.body.classList.toggle('is-touch', isTouchDevice);
+
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -26,11 +32,20 @@ pmremGenerator.compileEquirectangularShader();
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.4, 1600);
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+function handleResize() {
+  const w = window.innerWidth;
+  const h = Math.max(1, window.innerHeight);
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.5 : 2));
+  renderer.setSize(w, h);
+}
+
+window.addEventListener('resize', handleResize);
+window.addEventListener('orientationchange', () => {
+  setTimeout(handleResize, 150);
 });
+document.addEventListener('touchend', () => audio.unlock(), { once: true, passive: true });
 
 const audio = new AudioManager();
 const input = new InputManager();
@@ -190,7 +205,8 @@ function setupEnvironment(trackCfg) {
   sunLight = new THREE.DirectionalLight(trackCfg.sunColor, 2.2);
   sunLight.position.set(60, 110, 45);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  const shadowRes = isTouchDevice ? 1024 : 2048;
+  sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.near = 10;
   sunLight.shadow.camera.far = 260;
   const d = 85;
@@ -328,10 +344,16 @@ function enterMenu() {
 
   refreshMenuBuggy();
 
-  camera.fov = 50;
+  const isPortrait = camera.aspect < 1;
+  camera.fov = isPortrait ? 60 : 50;
   camera.updateProjectionMatrix();
-  camera.position.set(4.6, 2.55, 6.4);
-  camera.lookAt(0, 0.95, 0);
+  if (isPortrait) {
+    camera.position.set(5.2, 3.0, 8.4);
+    camera.lookAt(0, -0.9, 0);
+  } else {
+    camera.position.set(4.6, 2.55, 6.4);
+    camera.lookAt(0, 0.95, 0);
+  }
 }
 
 function refreshMenuBuggy() {
@@ -519,6 +541,27 @@ hudMuteBtn.addEventListener('click', () => {
   audio.toggleMute();
   updateMuteUI();
 });
+document.getElementById('hud-reset-btn').addEventListener('click', () => {
+  if (mode === 'racing' && player) {
+    player.resetToTrack();
+    hud.showToast('MOBIL DIRESET!', 1.2);
+  }
+});
+document.getElementById('powerup-slot').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (mode === 'racing') {
+    input.triggerAction('useItem');
+  }
+});
+const autoGasBtn = document.getElementById('touch-autogas-btn');
+if (autoGasBtn) {
+  autoGasBtn.addEventListener('click', () => {
+    audio.unlock();
+    const on = input.toggleAutoGas();
+    autoGasBtn.classList.toggle('active', on);
+    hud.showToast(on ? '⚡ AUTO GAS AKTIF' : 'AUTO GAS MATI', 1.1);
+  });
+}
 document.getElementById('hud-cam-btn').addEventListener('click', () => {
   cameraMode = (cameraMode + 1) % 3;
   hud.showToast(['KAMERA DEKAT', 'KAMERA ARCADE', 'KAMERA LEBAR'][cameraMode], 1.1);
@@ -663,14 +706,16 @@ function updateChaseCamera(dt) {
     { dist: 14.5, height: 6.2, lookAhead: 15 },
   ];
   const cfg = presets[cameraMode];
+  const isPortrait = camera.aspect < 1;
+  const distScale = isPortrait ? 1.18 : 1.0;
 
   const fx = Math.sin(player.heading);
   const fz = Math.cos(player.heading);
 
   const desiredPos = new THREE.Vector3(
-    player.pos.x - fx * cfg.dist,
-    player.pos.y + cfg.height,
-    player.pos.z - fz * cfg.dist
+    player.pos.x - fx * cfg.dist * distScale,
+    player.pos.y + cfg.height * (isPortrait ? 1.1 : 1.0),
+    player.pos.z - fz * cfg.dist * distScale
   );
   const desiredTarget = new THREE.Vector3(
     player.pos.x + fx * cfg.lookAhead,
@@ -694,9 +739,10 @@ function updateChaseCamera(dt) {
   camRollSmooth = THREE.MathUtils.lerp(camRollSmooth, targetRoll, 1 - Math.exp(-8 * dt));
   camera.rotation.z += camRollSmooth;
 
-  // Dynamic FOV kick & speed-lines on turbo boost
+  // Dynamic FOV kick & portrait compensation
   const isBoosting = player.boostTimer > 0;
-  const targetFov = isBoosting ? 74 : 62 + Math.min(5, Math.abs(player.speed) * 0.08);
+  const portraitBaseFov = isPortrait ? Math.min(86, 62 / Math.pow(Math.max(0.4, camera.aspect), 0.34)) : 62;
+  const targetFov = isBoosting ? portraitBaseFov + 12 : portraitBaseFov + Math.min(5, Math.abs(player.speed) * 0.08);
   camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-7 * dt));
   camera.updateProjectionMatrix();
 
@@ -751,9 +797,17 @@ function animate(now) {
       flame.scale.setScalar(0.85 + Math.sin(t * 14 + flame.position.x) * 0.2);
       flame.rotation.y += dt * 3;
     }
-    camera.position.x = 4.6 + Math.sin(t * 0.5) * 0.35;
-    camera.position.y = 2.55 + Math.cos(t * 0.4) * 0.14;
-    camera.lookAt(0, 0.95, 0);
+    if (camera.aspect < 1) {
+      camera.fov = 60;
+      camera.updateProjectionMatrix();
+      camera.position.set(5.2 + Math.sin(t * 0.5) * 0.3, 3.0 + Math.cos(t * 0.4) * 0.14, 8.4);
+      camera.lookAt(0, -0.9, 0);
+    } else {
+      camera.fov = 50;
+      camera.updateProjectionMatrix();
+      camera.position.set(4.6 + Math.sin(t * 0.5) * 0.35, 2.55 + Math.cos(t * 0.4) * 0.14, 6.4);
+      camera.lookAt(0, 0.95, 0);
+    }
     renderer.render(scene, camera);
     return;
   }
