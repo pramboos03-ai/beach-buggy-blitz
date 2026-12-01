@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Beach Buggy Blitz — 3D Arcade Racing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- MAIN MENU / GARAGE OVERLAY -->
+  <div id="menu-overlay" class="overlay menu-overlay">
+    <header class="menu-header">
+      <div class="brand-wrap">
+        <div class="brand-badge">ARCADE 3D KART RACING</div>
+        <h1 class="game-title">BEACH BUGGY <span>BLITZ</span></h1>
+      </div>
+      <button id="menu-mute-btn" class="icon-btn" title="Toggle Suara (M)" aria-label="Toggle Suara">
+        <span class="mute-icon">🔊</span>
+        <span class="mute-label">Suara Aktif</span>
+      </button>
+    </header>
+
+    <main class="menu-grid">
+      <section class="menu-panel left-panel">
+        <div class="panel-section">
+          <div class="section-heading">
+            <span class="step-pill">1</span>
+            <h2>PILIH LINTASAN</h2>
+          </div>
+          <div id="track-cards" class="track-cards"></div>
+        </div>
+
+        <div class="panel-section controls-card">
+          <div class="section-heading">
+            <span class="step-pill">🎮</span>
+            <h2>KONTROL BALAPAN</h2>
+          </div>
+          <div class="controls-grid">
+            <div class="ctrl-item"><kbd>W</kbd> / <kbd>↑</kbd> <span>Gas</span></div>
+            <div class="ctrl-item"><kbd>S</kbd> / <kbd>↓</kbd> <span>Rem / Mundur</span></div>
+            <div class="ctrl-item"><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Belok</span></div>
+            <div class="ctrl-item"><kbd>SPACE</kbd> <span>Drift & Mini-Turbo</span></div>
+            <div class="ctrl-item"><kbd>SHIFT</kbd> / <kbd>E</kbd> <span>Pakai Power-Up</span></div>
+            <div class="ctrl-item"><kbd>R</kbd> Reset &nbsp;•&nbsp; <kbd>C</kbd> Kamera &nbsp;•&nbsp; <kbd>P</kbd> Pause</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="menu-panel right-panel">
+        <div class="garage-preview-banner">
+          <div class="preview-badge">GARASI 3D LIVE</div>
+          <div id="selected-car-title" class="preview-car-name">Sand Viper GT</div>
+          <div id="selected-car-tagline" class="preview-car-tagline">Supercar pantai seimbang dengan akselerasi responsif</div>
+        </div>
+
+        <div class="panel-section garage-section">
+          <div class="section-heading">
+            <span class="step-pill">2</span>
+            <h2>PILIH MOBIL SPORT</h2>
+          </div>
+          <div id="car-cards" class="car-cards"></div>
+        </div>
+
+        <button id="start-race-btn" class="start-btn">
+          <span>MULAI BALAPAN!</span>
+          <span class="btn-arrow">🏁</span>
+        </button>
+      </section>
+    </main>
+  </div>
+
+  <!-- IN-RACE HUD -->
+  <div id="race-hud" class="race-hud hidden">
+    <div id="speed-lines" class="speed-lines"></div>
+    <div class="hud-top-row">
+      <div class="hud-cluster hud-pos-lap">
+        <div class="pos-box">
+          <span id="hud-pos-num" class="pos-num">1</span>
+          <span id="hud-pos-suf" class="pos-suf">st</span>
+          <span class="pos-total">/ 6</span>
+        </div>
+        <div class="lap-box">
+          <div class="hud-label">PUTARAN</div>
+          <div id="hud-lap" class="lap-val">LAP 1/3</div>
+        </div>
+        <div class="timer-box">
+          <div class="hud-label">WAKTU</div>
+          <div id="hud-timer" class="timer-val">00:00.0</div>
+        </div>
+      </div>
+
+      <div class="hud-center-top">
+        <div id="powerup-slot" class="powerup-slot empty" title="Shift / E untuk pakai Power-Up">
+          <div class="powerup-ring"></div>
+          <div id="powerup-icon" class="powerup-icon">?</div>
+          <div id="powerup-name" class="powerup-name">KOSONG</div>
+          <div class="powerup-key">SHIFT / E</div>
+        </div>
+      </div>
+
+      <div class="hud-right-top">
+        <div class="hud-top-actions">
+          <button id="hud-cam-btn" class="hud-mini-btn" title="Ganti Kamera (C)">📷</button>
+          <button id="hud-mute-btn" class="hud-mini-btn" title="Toggle Suara (M)">🔊</button>
+          <button id="hud-pause-btn" class="hud-mini-btn" title="Pause (P / Esc)">⏸</button>
+        </div>
+        <div class="minimap-wrap">
+          <canvas id="minimap-canvas" width="164" height="164"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div id="countdown-banner" class="countdown-banner hidden">3</div>
+    <div id="event-toast" class="event-toast hidden">MINI TURBO!</div>
+    <div id="wrong-way-banner" class="wrong-way-banner hidden">⚠️ ARAH SALAH! PUTAR BALIK</div>
+
+    <div class="hud-bottom-row">
+      <div class="hud-status-pills">
+        <div id="shield-pill" class="status-pill hidden">🛡️ PERISAI AKTIF</div>
+        <div id="turbo-pill" class="status-pill turbo hidden">🔥 TURBO BOOST!</div>
+      </div>
+
+      <div class="speed-drift-cluster">
+        <div class="drift-meter-wrap">
+          <div class="drift-meter-head">
+            <span>DRIFT TURBO</span>
+            <span id="drift-level-text">SIAP</span>
+          </div>
+          <div class="drift-bar-bg">
+            <div id="drift-bar-fill" class="drift-bar-fill"></div>
+          </div>
+        </div>
+        <div class="speedo-card">
+          <div id="hud-speed" class="speed-num">0</div>
+          <div class="speed-unit">KM/H</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOUCH CONTROLS (Mobile / Narrow Touch Devices) -->
+    <div id="touch-controls" class="touch-controls">
+      <div class="touch-left">
+        <button class="touch-btn" data-key="left">◀</button>
+        <button class="touch-btn" data-key="right">▶</button>
+      </div>
+      <div class="touch-right">
+        <button class="touch-btn touch-item" data-key="item">⚡</button>
+        <button class="touch-btn touch-drift" data-key="drift">DRIFT</button>
+        <button class="touch-btn touch-brake" data-key="brake">REM</button>
+        <button class="touch-btn touch-gas" data-key="gas">GAS</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE MODAL -->
+  <div id="pause-overlay" class="overlay modal-overlay hidden">
+    <div class="modal-card">
+      <h2 class="modal-title">BALAPAN DIJEDA</h2>
+      <p class="modal-sub">Siap melanjutkan ke garis finis?</p>
+      <div class="modal-actions">
+        <button id="resume-btn" class="primary-btn">Lanjutkan Balapan</button>
+        <button id="restart-pause-btn" class="secondary-btn">Ulangi Balapan</button>
+        <button id="quit-menu-btn" class="ghost-btn">Kembali ke Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FINISH PODIUM OVERLAY -->
+  <div id="finish-overlay" class="overlay modal-overlay hidden">
+    <div class="modal-card finish-card">
+      <div id="finish-badge" class="finish-badge">🏆 JUARA 1!</div>
+      <h2 id="finish-title" class="modal-title">GARIS FINIS!</h2>
+      <p id="finish-sub" class="modal-sub">Catatan Waktu: 01:24.5</p>
+
+      <div id="standings-list" class="standings-list"></div>
+
+      <div class="modal-actions row-actions">
+        <button id="race-again-btn" class="primary-btn">🔄 Balapan Lagi</button>
+        <button id="back-garage-btn" class="secondary-btn">🏎️ Ganti Trek / Mobil</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
